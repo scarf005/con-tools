@@ -198,8 +198,38 @@ const MergePanel = () => (
     onPaste={handlePaste}
     tabIndex={0}
   >
-    <div class="panel__header">
+    <div class="merge-layout">
       <h2>콘 합치기</h2>
+
+      <div class="merge-strip" ref={bindSortable}>
+        {items.value.map((item) => (
+          <article class="merge-item" key={item.id} data-id={item.id}>
+            <img src={item.url} alt={item.name} draggable={false} />
+            <button
+              class="merge-item__remove"
+              type="button"
+              aria-label={`${item.name} 삭제`}
+              onClick={removeItemById(item.id)}
+            >
+              ×
+            </button>
+          </article>
+        ))}
+        <label class="merge-slot" aria-label="이미지 추가">
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handleFileInput}
+          />
+          +
+        </label>
+      </div>
+
+      <div class="preview-cell">
+        {result.value && <MediaPreview result={result.value} />}
+      </div>
+
       <div class="format-switch" role="group" aria-label="출력 형식">
         {outputFormats.map((format) => (
           <button
@@ -211,43 +241,17 @@ const MergePanel = () => (
           </button>
         ))}
       </div>
-    </div>
 
-    <div class="merge-strip" ref={bindSortable}>
-      {items.value.map((item) => (
-        <article class="merge-item" key={item.id} data-id={item.id}>
-          <img src={item.url} alt={item.name} draggable={false} />
-          <button
-            class="merge-item__remove"
-            type="button"
-            aria-label={`${item.name} 삭제`}
-            onClick={removeItemById(item.id)}
-          >
-            ×
-          </button>
-        </article>
-      ))}
-      <label class="merge-slot" aria-label="이미지 추가">
-        <input
-          type="file"
-          accept="image/*"
-          multiple
-          onChange={handleFileInput}
-        />
-        +
-      </label>
+      <div class="download-row">
+        {result.value && (
+          <a href={result.value.url} download={result.value.file.name}>
+            다운로드
+          </a>
+        )}
+      </div>
     </div>
 
     {error.value && <p class="error">{error.value}</p>}
-
-    {result.value && (
-      <div class="result">
-        <MediaPreview result={result.value} />
-        <a href={result.value.url} download={result.value.file.name}>
-          다운로드
-        </a>
-      </div>
-    )}
 
     {isBusy.value && <div class="busy" aria-label="합치는 중" />}
   </section>
