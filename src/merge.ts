@@ -1,4 +1,12 @@
 import * as gifencModule from "gifenc"
+import {
+  BufferTarget,
+  canEncodeVideo,
+  CanvasSource,
+  Output,
+  type VideoCodec,
+  WebMOutputFormat,
+} from "mediabunny"
 
 export type OutputFormat = "gif" | "mp4" | "webm" | "webp" | "png"
 
@@ -77,6 +85,17 @@ const mimeTypeByFormat: Record<OutputFormat, string> = {
   webp: "image/webp",
   png: "image/png",
 }
+
+const webmCodecCandidates: VideoCodec[] = ["vp9", "vp8"]
+
+export const timelineToVideoFrameTimes = (timeline: TimelineFrame[]) =>
+  timeline.map(({ startMs, durationMs }) => ({
+    timestampUs: Math.round(startMs * 1000),
+    durationUs: Math.round(durationMs * 1000),
+  }))
+
+const videoBitrate = ({ width, height }: MergeContext) =>
+  Math.max(250_000, Math.min(8_000_000, width * height * 12))
 
 export const normalizeFrameDurationMs = (
   durationMs: number | null | undefined,
@@ -338,7 +357,161 @@ const supportedVideoType = (format: "mp4" | "webm") => {
   throw new Error(`${format} 출력을 지원하지 않는 브라우저입니다.`)
 }
 
-const encodeVideo = async (merge: MergeContext, format: "mp4" | "webm") => {
+const createWebCodecsWebmConfig = async (merge: MergeContext) => {
+  if (typeof VideoEncoder === "undefined") return null
+
+  for (const codec of webmCodecCandidates) {
+    const supported = await canEncodeVideo(codec, {
+      width: merge.width,
+      height: merge.height,
+      bitrate: videoBitrate(merge),
+      latencyMode: "quality",
+      hardwareAcceleration: "prefer-hardware",
+    })
+    if (supported) return { codec, bitrate: videoBitrate(merge) }
+  }
+
+  return null
+}
+
+const encodeWebmWithWebCodecs = async (merge: MergeContext) => {
+  const supported = await createWebCodecsWebmConfig(merge)
+  if (!supported) throw new Error("WebCodecs WebM 인코딩을 지원하지 않습니다.")
+
+  const target = new BufferTarget()
+  const output = new Output({
+    format: new WebMOutputFormat(),
+    target,
+  })
+  const source = new CanvasSource(merge.canvas, {
+    codec: supported.codec,
+    bitrate: supported.bitrate,
+    keyFrameInterval: 2,
+    latencyMode: "quality",
+    hardwareAcceleration: "prefer-hardware",
+  })
+  output.addVideoTrack(source)
+  await output.start()
+
+  for (
+    const [index, time] of timelineToVideoFrameTimes(merge.timeline)
+      .entries()
+  ) {
+    drawMergedFrame({ ...merge, startMs: merge.timeline[index].startMs })
+    await source.add(
+      time.timestampUs / 1_000_000,
+      time.durationUs / 1_000_000,
+      {
+        keyFrame: index === 0,
+      },
+    )
+  }
+
+  source.close()
+  const mimeType = await output.getMimeType()
+  await output.finalize()
+  if (!target.buffer) throw new Error("WebM 출력 파일을 만들 수 없습니다.")
+
+  return createFile([target.buffer], "webm", mimeType)
+}
+
+const ffmpegFrameName = (index: number) =>
+  `frame-${index.toString().padStart(5, "0")}.png`
+
+const blobBytes = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer())
+
+const writeFfmpegFrames = async (
+  ffmpeg: InstanceType<typeof import("@ffmpeg/ffmpeg").FFmpeg>,
+  merge: MergeContext,
+) => {
+  const frameNames: string[] = []
+
+  for (const frame of merge.timeline) {
+    const index = frameNames.length
+    const name = ffmpegFrameName(index)
+    drawMergedFrame({ ...merge, startMs: frame.startMs })
+    await ffmpeg.writeFile(
+      name,
+      await blobBytes(await canvasBlob(merge.canvas, "image/png")),
+    )
+    frameNames.push(name)
+  }
+
+  const concat = merge.timeline.flatMap((frame, index) => [
+    `file '${frameNames[index]}'`,
+    `duration ${frame.durationMs / 1000}`,
+  ])
+  concat.push(`file '${frameNames.at(-1) ?? frameNames[0]}'`)
+  await ffmpeg.writeFile("frames.txt", concat.join("\n"))
+
+  return frameNames
+}
+
+const encodeWebmWithFfmpeg = async (merge: MergeContext) => {
+  const { FFmpeg } = await import("@ffmpeg/ffmpeg")
+  const ffmpeg = new FFmpeg()
+  const outputPath = "merged-con.webm"
+
+  try {
+    await ffmpeg.load()
+    const frameNames = await writeFfmpegFrames(ffmpeg, merge)
+    const code = await ffmpeg.exec([
+      "-f",
+      "concat",
+      "-safe",
+      "0",
+      "-i",
+      "frames.txt",
+      "-an",
+      "-c:v",
+      "libvpx-vp9",
+      "-pix_fmt",
+      "yuv420p",
+      "-deadline",
+      "realtime",
+      "-cpu-used",
+      "6",
+      "-b:v",
+      "0",
+      "-crf",
+      "36",
+      outputPath,
+    ])
+    if (code !== 0) throw new Error("ffmpeg.wasm WebM 출력에 실패했습니다.")
+
+    const data = await ffmpeg.readFile(outputPath)
+    if (typeof data === "string") {
+      throw new Error("ffmpeg.wasm WebM 출력에 실패했습니다.")
+    }
+
+    await Promise.all([
+      ...frameNames.map((name) => ffmpeg.deleteFile(name)),
+      ffmpeg.deleteFile("frames.txt"),
+      ffmpeg.deleteFile(outputPath),
+    ])
+
+    return createFile(
+      [data.buffer as ArrayBuffer],
+      "webm",
+      mimeTypeByFormat.webm,
+    )
+  } finally {
+    ffmpeg.terminate()
+  }
+}
+
+const encodeWebm = async (merge: MergeContext) => {
+  try {
+    return await encodeWebmWithWebCodecs(merge)
+  } catch {
+    return await encodeWebmWithFfmpeg(merge)
+  }
+}
+
+const encodeRealtimeVideo = async (
+  merge: MergeContext,
+  format: "mp4" | "webm",
+) => {
   const mimeType = supportedVideoType(format)
   const stream = merge.canvas.captureStream(60)
   const chunks: Blob[] = []
@@ -387,8 +560,10 @@ export const mergeAnimatedImages = async (
   try {
     const file = format === "gif"
       ? encodeGif(merge)
-      : format === "mp4" || format === "webm"
-      ? await encodeVideo(merge, format)
+      : format === "webm"
+      ? await encodeWebm(merge)
+      : format === "mp4"
+      ? await encodeRealtimeVideo(merge, format)
       : await encodeStill(merge, format)
 
     return {

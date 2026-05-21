@@ -1,5 +1,10 @@
 import { assertEquals } from "@std/assert/equals"
-import { buildFrameTimeline, findFrameIndexAtTime, moveItem } from "./merge.ts"
+import {
+  buildFrameTimeline,
+  findFrameIndexAtTime,
+  moveItem,
+  timelineToVideoFrameTimes,
+} from "./merge.ts"
 
 Deno.test("buildFrameTimeline syncs split animated images by frame boundaries", () => {
   assertEquals(buildFrameTimeline([[100, 100], [50, 150]]), [
@@ -14,6 +19,19 @@ Deno.test("findFrameIndexAtTime loops animation frames", () => {
   assertEquals(findFrameIndexAtTime([40, 60], 45), 1)
   assertEquals(findFrameIndexAtTime([40, 60], 100), 0)
   assertEquals(findFrameIndexAtTime([40, 60], 145), 1)
+})
+
+Deno.test("timelineToVideoFrameTimes converts frame timing to microseconds", () => {
+  assertEquals(
+    timelineToVideoFrameTimes([
+      { startMs: 0, durationMs: 50 },
+      { startMs: 50, durationMs: 150 },
+    ]),
+    [
+      { timestampUs: 0, durationUs: 50_000 },
+      { timestampUs: 50_000, durationUs: 150_000 },
+    ],
+  )
 })
 
 Deno.test("moveItem reorders without mutating original list", () => {
