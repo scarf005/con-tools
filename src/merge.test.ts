@@ -8,11 +8,17 @@ import {
 } from "./merge.ts"
 
 test("buildFrameTimeline syncs split animated images by frame boundaries", () => {
-  assertEquals(buildFrameTimeline([[100, 100], [50, 150]]), [
-    { startMs: 0, durationMs: 50 },
-    { startMs: 50, durationMs: 50 },
-    { startMs: 100, durationMs: 100 },
-  ])
+  assertEquals(
+    buildFrameTimeline([
+      [100, 100],
+      [50, 150],
+    ]),
+    [
+      { startMs: 0, durationMs: 50 },
+      { startMs: 50, durationMs: 50 },
+      { startMs: 100, durationMs: 100 },
+    ],
+  )
 })
 
 test("findFrameIndexAtTime loops animation frames", () => {

@@ -78,9 +78,8 @@ const mergeCurrentItems = async () => {
   } catch (caught) {
     if (currentToken === mergeToken) {
       revokeResult()
-      error.value = caught instanceof Error
-        ? caught.message
-        : "합치기에 실패했습니다."
+      error.value =
+        caught instanceof Error ? caught.message : "합치기에 실패했습니다."
     }
   } finally {
     if (currentToken === mergeToken) isBusy.value = false
@@ -128,7 +127,7 @@ const filesFromClipboard = (items: DataTransferItemList) =>
     .filter((file): file is File => file !== null)
 
 const handleFileInput = (event: JSX.TargetedEvent<HTMLInputElement, Event>) => {
-  addFiles([...event.currentTarget.files ?? []])
+  addFiles([...(event.currentTarget.files ?? [])])
   event.currentTarget.value = ""
 }
 
@@ -138,7 +137,7 @@ const handleDrag = (event: JSX.TargetedDragEvent<HTMLElement>) => {
 
 const handleDrop = (event: JSX.TargetedDragEvent<HTMLElement>) => {
   event.preventDefault()
-  addFiles([...event.dataTransfer?.files ?? []])
+  addFiles([...(event.dataTransfer?.files ?? [])])
 }
 
 const handlePaste = (event: JSX.TargetedClipboardEvent<HTMLElement>) => {
@@ -175,9 +174,11 @@ const bindSortable = (node: HTMLDivElement | null) => {
       const oldIndex = event.oldDraggableIndex ?? event.oldIndex
       const newIndex = event.newDraggableIndex ?? event.newIndex
       if (
-        oldIndex === undefined || newIndex === undefined ||
+        oldIndex === undefined ||
+        newIndex === undefined ||
         oldIndex === newIndex
-      ) return
+      )
+        return
       items.value = moveItem(items.value, oldIndex, newIndex)
       afterItemsChanged()
     },
@@ -185,9 +186,11 @@ const bindSortable = (node: HTMLDivElement | null) => {
 }
 
 const MediaPreview = ({ result }: { result: MergeResult }) =>
-  videoFormats.has(result.format)
-    ? <video src={result.url} autoplay controls loop muted playsInline />
-    : <img src={result.url} alt="합친 콘" />
+  videoFormats.has(result.format) ? (
+    <video src={result.url} autoplay controls loop muted playsInline />
+  ) : (
+    <img src={result.url} alt="합친 콘" />
+  )
 
 const MergePanel = () => (
   <section
@@ -267,7 +270,9 @@ const Dashboard = () => (
       <Link href="/merge" className="panel tool-card">
         <h2>콘 합치기</h2>
       </Link>
-      {[1, 2, 3, 4, 5].map((index) => <EmptyPanel key={index} index={index} />)}
+      {[1, 2, 3, 4, 5].map((index) => (
+        <EmptyPanel key={index} index={index} />
+      ))}
     </div>
   </main>
 )

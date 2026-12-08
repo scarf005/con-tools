@@ -66,8 +66,8 @@ export type TimelineFrame = {
 }
 
 const gifenc = (gifencModule as GifencModule).GIFEncoder
-  ? gifencModule as Gifenc
-  : (gifencModule as GifencModule).default as Gifenc
+  ? (gifencModule as Gifenc)
+  : ((gifencModule as GifencModule).default as Gifenc)
 const { GIFEncoder, applyPalette, quantize } = gifenc
 
 const extensionByFormat: Record<OutputFormat, string> = {
@@ -168,7 +168,8 @@ export const moveItem = <T>(
     newIndex < 0 ||
     oldIndex >= items.length ||
     newIndex >= items.length
-  ) return [...items]
+  )
+    return [...items]
 
   const next = [...items]
   const [item] = next.splice(oldIndex, 1)
@@ -202,9 +203,8 @@ const decodeImage = async (file: File): Promise<DecodedImage> => {
   try {
     await decoder.tracks.ready
     const frameCount = decoder.tracks.selectedTrack?.frameCount ?? 1
-    const maxFrameCount = Number.isFinite(frameCount) && frameCount > 0
-      ? frameCount
-      : 300
+    const maxFrameCount =
+      Number.isFinite(frameCount) && frameCount > 0 ? frameCount : 300
 
     for (let frameIndex = 0; frameIndex < maxFrameCount; frameIndex += 1) {
       try {
@@ -235,9 +235,9 @@ const decodeImage = async (file: File): Promise<DecodedImage> => {
 }
 
 const closeDecodedImages = (images: DecodedImage[]) =>
-  images.flatMap((image) => image.frames).forEach((frame) =>
-    frame.image.close()
-  )
+  images
+    .flatMap((image) => image.frames)
+    .forEach((frame) => frame.image.close())
 
 const drawMergedFrame = ({
   canvas,
@@ -280,7 +280,7 @@ const createMergeContext = async (files: File[]): Promise<MergeContext> => {
   const images = await Promise.all(files.map(decodeImage))
   const height = Math.max(1, Math.min(...images.map((image) => image.height)))
   const scaledWidths = images.map((image) =>
-    Math.max(1, Math.round(image.width * (height / image.height)))
+    Math.max(1, Math.round(image.width * (height / image.height))),
   )
   const width = scaledWidths.reduce((sum, scaledWidth) => sum + scaledWidth, 0)
   const canvas = document.createElement("canvas")
@@ -317,7 +317,7 @@ const canvasBlob = (canvas: HTMLCanvasElement, type: string) =>
           ? resolve(blob)
           : reject(new Error("출력 파일을 만들 수 없습니다.")),
       type,
-    )
+    ),
   )
 
 const encodeGif = (merge: MergeContext) => {
@@ -393,10 +393,9 @@ const encodeWebmWithWebCodecs = async (merge: MergeContext) => {
   output.addVideoTrack(source)
   await output.start()
 
-  for (
-    const [index, time] of timelineToVideoFrameTimes(merge.timeline)
-      .entries()
-  ) {
+  for (const [index, time] of timelineToVideoFrameTimes(
+    merge.timeline,
+  ).entries()) {
     drawMergedFrame({ ...merge, startMs: merge.timeline[index].startMs })
     await source.add(
       time.timestampUs / 1_000_000,
@@ -558,21 +557,21 @@ export const mergeAnimatedImages = async (
   const merge = await createMergeContext(files)
 
   try {
-    const file = format === "gif"
-      ? encodeGif(merge)
-      : format === "webm"
-      ? await encodeWebm(merge)
-      : format === "mp4"
-      ? await encodeRealtimeVideo(merge, format)
-      : await encodeStill(merge, format)
+    const file =
+      format === "gif"
+        ? encodeGif(merge)
+        : format === "webm"
+          ? await encodeWebm(merge)
+          : format === "mp4"
+            ? await encodeRealtimeVideo(merge, format)
+            : await encodeStill(merge, format)
 
     return {
       file,
       width: merge.width,
       height: merge.height,
-      frameCount: format === "png" || format === "webp"
-        ? 1
-        : merge.timeline.length,
+      frameCount:
+        format === "png" || format === "webp" ? 1 : merge.timeline.length,
       format,
     }
   } finally {
