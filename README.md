@@ -1,28 +1,25 @@
 # Preset
 
-https://github.com/bluwy/create-vite-extra Vite + Deno + Preact + TypeScript preset but with custom changes
+https://github.com/bluwy/create-vite-extra Vite + Preact + TypeScript preset on Vite+ (Node) but with custom changes
 
 ## What's the difference?
 
 - vite `base`: `./`
-- `deno.jsonc`: no semicolons, proseWrap never
+- `vite.config.ts` `fmt`: no semicolons
 - uses [@preact/signals](https://preactjs.com/guide/v10/signals/)
 
 ## Running
 
-Requires Deno v2.0.0 or later.
+Requires Node.js and pnpm.
 
 ```sh
-deno task dev
-deno task build
-deno task typecheck
-deno task lint
-deno task test
+pnpm install
+pnpm dev
+pnpm build
+pnpm check
+pnpm test
 ```
 
 ## Pre-commit hooks
 
-```sh
-git config set hook.quality.command 'deno task typecheck && deno task lint && deno task test'
-git config set --append hook.quality.event pre-commit
-```
+`pnpm install` runs `vp config`, which installs the git hooks. The `staged` option in `vite.config.ts` runs `vp check` on staged files.
