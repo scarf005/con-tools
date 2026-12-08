@@ -1,0 +1,30 @@
+{
+  "name": "con-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "check": "vp check",
+    "test": "vp test run",
+    "prepare": "vp config"
+  },
+  "dependencies": {
+    "@ffmpeg/ffmpeg": "^0.12.15",
+    "@preact/signals": "^2.9.0",
+    "gifenc": "^1.0.3",
+    "mediabunny": "^1.45.3",
+    "preact": "^10.29.2",
+    "sortablejs": "^1.15.7",
+    "wouter": "npm:wouter-preact@^3.9.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.5",
+    "@std/assert": "jsr:^1.0.15",
+    "@types/sortablejs": "^1.15.9",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "packageManager": "pnpm@10.33.0"
+}
